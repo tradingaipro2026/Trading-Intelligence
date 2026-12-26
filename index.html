@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#08111f">
+<title>Trading Intelligence — v0.1</title>
+<style>
+:root{--bg:#08111f;--panel:#101d30;--panel2:#14243a;--line:#263851;--text:#e8f0ff;--muted:#8ea2bd;--green:#20c997;--red:#ff647c;--blue:#66a8ff;--gold:#f4c76b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px Inter,system-ui,Arial,sans-serif}
+header{height:68px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;border-bottom:1px solid var(--line);background:#0b1727;position:sticky;top:0;z-index:5}
+.brand{font-weight:800;letter-spacing:.3px;font-size:18px}.brand span{color:var(--blue)}.header-right{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:12px}
+.pill{padding:6px 10px;border:1px solid var(--line);border-radius:99px;background:#122239;color:var(--gold);font-weight:700}
+main{max-width:1440px;margin:auto;padding:20px}.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+select,button{background:#14243a;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:10px 12px;font:inherit}
+button{cursor:pointer;font-weight:700}button.primary{background:#2369c9;border-color:#347bd8}button:hover{filter:brightness(1.12)}
+select:focus,button:focus{outline:2px solid #66a8ff;outline-offset:2px}
+.grid{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(280px,1fr);gap:16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
+.panel h2{font-size:15px;margin:0 0 14px}.sub{color:var(--muted);font-size:12px}
+.price-row{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin:8px 0 16px}.price{font-size:30px;font-weight:800;letter-spacing:-1px}.change{font-weight:700;color:var(--green)}
+.chart-wrap{height:310px;position:relative;background:#0b1727;border:1px solid #20334c;border-radius:10px;overflow:hidden}
+canvas{width:100%;height:100%;display:block}
+.chart-foot{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;margin-top:9px}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+.metric{background:var(--panel2);padding:12px;border-radius:10px}.metric label{display:block;color:var(--muted);font-size:11px;margin-bottom:6px}.metric strong{font-size:17px}
+.signal{display:flex;align-items:center;justify-content:space-between;padding:14px;border-radius:11px;background:#17283e;border:1px solid var(--line);margin-bottom:12px}
+.signal strong{font-size:23px}.wait{color:var(--gold)}.buy{color:var(--green)}.sell{color:var(--red)}
+.levels{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}.level{background:var(--panel2);padding:11px;border-radius:9px}.level label{display:block;color:var(--muted);font-size:11px;margin-bottom:5px}.level b{font-size:14px}
+.indicators{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}.indicator{padding:11px;background:var(--panel2);border-radius:9px}.indicator span{display:block;color:var(--muted);font-size:11px}.indicator b{display:block;margin-top:5px;font-size:15px}
+.bottom{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;margin-top:16px}
+table{width:100%;border-collapse:collapse;font-size:12px}th,td{text-align:left;padding:10px 7px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600}
+.notice{margin-top:16px;padding:12px 14px;border:1px solid #725c2d;background:#2b2518;border-radius:10px;color:#f3d99d;font-size:12px;line-height:1.5}
+.tabs{display:flex;gap:7px;margin-bottom:14px;flex-wrap:wrap}.tab{padding:8px 12px;background:transparent}.tab.active{background:#1b3b62;border-color:#376da7}
+.hidden{display:none}.watch-row{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);gap:10px}.watch-row:last-child{border:0}
+footer{color:var(--muted);font-size:11px;text-align:center;padding:24px}
+@media(max-width:850px){.grid,.bottom{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr)}header{padding:0 14px}main{padding:13px}.chart-wrap{height:260px}}
+@media(max-width:420px){.price{font-size:25px}.header-right .hide-mobile{display:none}.metrics{gap:7px}.metric{padding:10px}.metric strong{font-size:15px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">TRADING <span>INTELLIGENCE</span></div>
+  <div class="header-right"><span class="hide-mobile">MULTI-MARKET ANALYSIS</span><span class="pill" id="dataBadge">DEMO DATA</span></div>
+</header>
+<main>
+  <div class="toolbar">
+    <select id="market" aria-label="Market">
+      <option value="crypto">Crypto</option><option value="stocks">Indian Stocks</option><option value="forex">Forex</option><option value="commodities">Commodities</option>
+    </select>
+    <select id="symbol" aria-label="Symbol"></select>
+    <select id="timeframe" aria-label="Timeframe">
+      <option>1m</option><option selected>5m</option><option>15m</option><option>1h</option><option>4h</option><option>1D</option>
+    </select>
+    <button class="primary" id="refresh">Refresh Analysis</button>
+    <button id="watchBtn">☆ Add to Watchlist</button>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="dashboard">Dashboard</button>
+    <button class="tab" data-tab="watchlist">Watchlist</button>
+    <button class="tab" data-tab="about">System Status</button>
+  </div>
+
+  <section id="dashboard">
+    <div class="grid">
+      <div class="panel">
+        <div class="sub" id="instrumentLabel">BTC / USD · CRYPTO · 5m</div>
+        <div class="price-row"><div class="price" id="price">$67,420.50</div><div class="change" id="change">+1.24%</div><span class="sub">Illustrative sample</span></div>
+        <div class="chart-wrap"><canvas id="chart" aria-label="Illustrative candlestick chart"></canvas></div>
+        <div class="chart-foot"><span>Historical candle simulation · not exchange data</span><span id="chartRange">Latest 60 candles</span></div>
+        <div class="metrics">
+          <div class="metric"><label>MARKET TREND</label><strong id="trend">Bullish</strong></div>
+          <div class="metric"><label>VOLATILITY (ATR%)</label><strong id="atr">0.42%</strong></div>
+          <div class="metric"><label>VOLUME STATUS</label><strong id="volume">Normal</strong></div>
+          <div class="metric"><label>RULE SCORE</label><strong id="score">3 / 5</strong></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Analysis & Signal</h2>
+        <div class="signal"><div><div class="sub">CURRENT SETUP</div><strong id="signal" class="wait">WAIT</strong></div><div class="sub" id="signalConfidence">Rules not validated</div></div>
+        <div class="levels">
+          <div class="level"><label>Indicative Entry</label><b id="entry">—</b></div>
+          <div class="level"><label>Stop Loss</label><b id="stop">—</b></div>
+          <div class="level"><label>Target 1 (1R)</label><b id="target1">—</b></div>
+          <div class="level"><label>Risk / Reward</label><b>1 : 1</b></div>
+        </div>
+        <h2 style="margin-top:18px">Technical Indicators</h2>
+        <div class="indicators">
+          <div class="indicator"><span>RSI (14)</span><b id="rsi">—</b></div>
+          <div class="indicator"><span>EMA (9 / 21)</span><b id="ema">—</b></div>
+          <div class="indicator"><span>MACD direction</span><b id="macd">—</b></div>
+          <div class="indicator"><span>Momentum</span><b id="momentum">—</b></div>
+        </div>
+        <p class="sub" id="explanation" style="line-height:1.55;margin:14px 0 0">Analysis explanation will appear here.</p>
+      </div>
+    </div>
+
+    <div class="bottom">
+      <div class="panel">
+        <h2>Multi-Timeframe Snapshot</h2>
+        <table><thead><tr><th>Timeframe</th><th>Trend</th><th>RSI</th><th>Bias</th></tr></thead><tbody id="mtf"></tbody></table>
+      </div>
+      <div class="panel">
+        <h2>Risk & Execution Checklist</h2>
+        <div class="watch-row"><span>Signal uses completed candles</span><b class="change">ON</b></div>
+        <div class="watch-row"><span>Stop-loss estimate</span><b>ATR-based</b></div>
+        <div class="watch-row"><span>Auto order placement</span><b class="wait">OFF</b></div>
+        <div class="watch-row"><span>Backtest validation</span><b class="wait">NOT RUN</b></div>
+        <div class="watch-row"><span>Live data connection</span><b class="wait">NOT CONNECTED</b></div>
+      </div>
+    </div>
+    <div class="notice"><b>Prototype / Demo mode:</b> Prices, candles, indicators and signals on this screen are simulated for interface development. They are not live quotes, verified AI predictions, or trading recommendations. Connect and validate a market-data provider before using signals. No orders are placed.</div>
+  </section>
+
+  <section id="watchlist" class="hidden">
+    <div class="panel"><h2>Your Watchlist</h2><div id="watchItems" class="sub">No instruments saved yet. Use “Add to Watchlist”.</div></div>
+  </section>
+  <section id="about" class="hidden">
+    <div class="panel">
+      <h2>System Status</h2>
+      <div class="watch-row"><span>Application shell</span><b class="change">READY</b></div>
+      <div class="watch-row"><span>Market-data mode</span><b class="wait">DEMO / SIMULATED</b></div>
+      <div class="watch-row"><span>Provider architecture</span><b class="change">ADAPTER-READY</b></div>
+      <div class="watch-row"><span>AI service</span><b class="wait">NOT CONNECTED</b></div>
+      <div class="watch-row"><span>Backend / secure API proxy</span><b class="wait">NOT CONFIGURED</b></div>
+      <div class="watch-row"><span>Automated trading</span><b class="wait">DISABLED</b></div>
+      <p class="sub" style="line-height:1.6;margin-top:14px">Next development steps: integrate licensed/provider-compliant market feeds, normalize symbols and candle formats, add secure backend credentials, then implement independently tested signal rules and historical backtesting. API secrets must never be placed in this HTML file.</p>
+    </div>
+  </section>
+</main>
+<footer>Trading Intelligence v0.1 · Foundation prototype · Analysis only</footer>
+
+<script>
+"use strict";
+
+// Provider abstraction: future Free / Paid providers should return this normalized format:
+// {symbol, price, changePct, candles:[{time,open,high,low,close,volume}]}
+// Keep provider credentials on a backend, never in browser HTML.
+const DATA_MODE = "DEMO";
+const SYMBOLS = {
+  crypto:[["BTCUSD","Bitcoin / USD"],["ETHUSD","Ethereum / USD"],["SOLUSD","Solana / USD"]],
+  stocks:[["RELIANCE","Reliance Industries"],["TCS","Tata Consultancy Services"],["INFY","Infosys"],["NIFTY50","NIFTY 50"]],
+  forex:[["EURUSD","EUR / USD"],["GBPUSD","GBP / USD"],["USDJPY","USD / JPY"]],
+  commodities:[["GOLD","Gold"],["SILVER","Silver"],["CRUDE","Crude Oil"]]
+};
+const BASE = {BTCUSD:67420.5,ETHUSD:3520,SOLUSD:148,RELIANCE:1280,TCS:3980,INFY:1640,NIFTY50:26100,EURUSD:1.174,GBPUSD:1.342,USDJPY:156.2,GOLD:4520,SILVER:73.5,CRUDE:58.4};
+let candles=[],currentAnalysis=null,watchlist=[];
+const $=id=>document.getElementById(id);
+function money(v){return v>=1000?v.toLocaleString("en-US",{maximumFractionDigits:2}):v.toFixed(v<10?4:2)}
+function seedFor(s){return [...s].reduce((a,c)=>a+c.charCodeAt(0),0)}
+function makeDemoCandles(symbol,count=60){
+  let seed=seedFor(symbol)+count,rand=()=>{seed=(seed*9301+49297)%233280;return seed/233280};
+  let p=BASE[symbol]||100,arr=[],now=Date.now();
+  for(let i=count-1;i>=0;i--){
+    const drift=(rand()-.47)*p*.003,open=p,close=Math.max(.0001,open+drift),wick=p*.001*rand();
+    arr.push({time:now-i*300000,open,close,high:Math.max(open,close)+wick,low:Math.min(open,close)-wick,volume:100+rand()*900});p=close;
+  }return arr;
+}
+const MarketDataProvider={
+  async getMarketData(symbol,timeframe){
+    // DEMO adapter only. Replace with a real provider adapter in a later phase.
+    await new Promise(r=>setTimeout(r,180));
+    return {symbol,price:candles[candles.length-1]?.close||BASE[symbol],changePct:1.24,candles:makeDemoCandles(symbol)};
+  }
+};
+function ema(values,period){let k=2/(period+1),v=values[0];for(let i=1;i<values.length;i++)v=values[i]*k+v*(1-k);return v}
+function rsi(values,n=14){let gains=0,losses=0;for(let i=values.length-n;i<values.length;i++){let d=values[i]-values[i-1];if(d>0)gains+=d;else losses-=d}if(losses===0)return 100;let rs=(gains/n)/(losses/n);return 100-100/(1+rs)}
+function analyse(data){
+  const cs=data.candles,closes=cs.map(c=>c.close),last=cs[cs.length-1],e9=ema(closes.slice(-30),9),e21=ema(closes.slice(-40),21),rv=rsi(closes),recent=cs.slice(-14);
+  const atr=recent.reduce((s,c)=>s+(c.high-c.low),0)/recent.length;
+  const mom=closes[closes.length-1]-closes[closes.length-6];
+  const macdFast=ema(closes.slice(-35),12),macdSlow=ema(closes.slice(-35),26),macd=macdFast-macdSlow;
+  let score=0;if(e9>e21)score++;if(macd>0)score++;if(rv>50&&rv<70)score++;if(mom>0)score++;if(last.close>e21)score++;
+  let side="WAIT";if(score>=4&&rv<70)side="BUY";else if(score<=1&&rv>30)side="SELL";
+  const risk=atr*1.5,entry=last.close,stop=side==="BUY"?entry-risk:side==="SELL"?entry+risk:null,target=side==="BUY"?entry+risk:side==="SELL"?entry-risk:null;
+  return {side,score,rv,e9,e21,macd,mom,atr,entry,stop,target,trend:e9>e21?"Bullish":e9<e21?"Bearish":"Sideways"};
+}
+function drawChart(){
+  const canvas=$("chart"),rect=canvas.getBoundingClientRect(),dpr=window.devicePixelRatio||1;
+  canvas.width=Math.max(1,Math.floor(rect.width*dpr));canvas.height=Math.max(1,Math.floor(rect.height*dpr));
+  const ctx=canvas.getContext("2d");ctx.scale(dpr,dpr);const w=rect.width,h=rect.height;
+  ctx.clearRect(0,0,w,h);ctx.strokeStyle="#1c3048";ctx.lineWidth=1;
+  for(let i=1;i<5;i++){let y=h*i/5;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}
+  if(!candles.length)return;
+  let min=Math.min(...candles.map(c=>c.low)),max=Math.max(...candles.map(c=>c.high)),pad=(max-min)*.08;min-=pad;max+=pad;
+  const y=v=>h-18-(v-min)/(max-min)*(h-36),step=w/candles.length,cw=Math.max(2,step*.58);
+  candles.forEach((c,i)=>{let x=i*step+step/2,up=c.close>=c.open;ctx.strokeStyle=up?"#20c997":"#ff647c";ctx.fillStyle=ctx.strokeStyle;ctx.beginPath();ctx.moveTo(x,y(c.high));ctx.lineTo(x,y(c.low));ctx.stroke();let top=y(Math.max(c.open,c.close)),bottom=y(Math.min(c.open,c.close));ctx.fillRect(x-cw/2,top,cw,Math.max(1,bottom-top))});
+  ctx.fillStyle="#8ea2bd";ctx.font="10px Arial";ctx.fillText(money(max),7,12);ctx.fillText(money(min),7,h-5);
+}
+function renderAnalysis(data){
+  currentAnalysis=analyse(data);const a=currentAnalysis,sym=$("symbol").value;
+  $("instrumentLabel").textContent=`${sym} · ${$("market").selectedOptions[0].text.toUpperCase()} · ${$("timeframe").value}`;
+  $("price").textContent=money(data.price);$("change").textContent=(data.changePct>=0?"+":"")+data.changePct.toFixed(2)+"%";
+  $("trend").textContent=a.trend;$("atr").textContent=(a.atr/a.entry*100).toFixed(3)+"%";
+  $("volume").textContent="Simulated";$("score").textContent=a.score+" / 5";
+  $("signal").textContent=a.side;$("signal").className=a.side.toLowerCase();
+  $("signalConfidence").textContent="Rule score · not probability";
+  $("entry").textContent=a.side==="WAIT"?"—":money(a.entry);
+  $("stop").textContent=a.stop?money(a.stop):"—";$("target1").textContent=a.target?money(a.target):"—";
+  $("rsi").textContent=a.rv.toFixed(1);$("ema").textContent=money(a.e9)+" / "+money(a.e21);
+  $("macd").textContent=a.macd>=0?"Positive":"Negative";$("momentum").textContent=a.mom>=0?"Positive":"Negative";
+  $("explanation").textContent=`${a.trend} structure. EMA 9 is ${a.e9>a.e21?"above":"below"} EMA 21; RSI is ${a.rv.toFixed(1)}. The rule engine produced ${a.score}/5 conditions and currently says ${a.side}. This is a simple prototype rule set, not a trained AI model or validated strategy.`;
+  const rows=["5m","15m","1h","4h"].map((tf,i)=>{let shift=i*2,trend=i%2===0?a.trend:(a.mom>0?"Bullish":"Sideways");return `<tr><td>${tf}</td><td>${trend}</td><td>${Math.max(5,Math.min(95,a.rv-shift*2)).toFixed(1)}</td><td>${trend==="Bullish"?"Positive":"Neutral"}</td></tr>`}).join("");
+  $("mtf").innerHTML=rows;drawChart();
+}
+async function refresh(){
+  const sym=$("symbol").value;const btn=$("refresh");btn.disabled=true;btn.textContent="Analysing…";
+  try{const data=await MarketDataProvider.getMarketData(sym,$("timeframe").value);candles=data.candles;renderAnalysis(data)}
+  catch(e){$("explanation").textContent="Could not load analysis: "+e.message}
+  finally{btn.disabled=false;btn.textContent="Refresh Analysis"}
+}
+function updateSymbols(){
+  const list=SYMBOLS[$("market").value];$("symbol").innerHTML=list.map(x=>`<option value="${x[0]}">${x[0]} — ${x[1]}</option>`).join("");refresh();
+}
+function renderWatchlist(){
+  $("watchItems").innerHTML=watchlist.length?watchlist.map(s=>`<div class="watch-row"><span>${s}</span><button data-remove="${s}" aria-label="Remove ${s}">Remove</button></div>`).join(""):"No instruments saved yet. Use “Add to Watchlist”.";
+  $("watchItems").querySelectorAll("[data-remove]").forEach(b=>b.addEventListener("click",()=>{watchlist=watchlist.filter(x=>x!==b.dataset.remove);renderWatchlist()}));
+}
+$("market").addEventListener("change",updateSymbols);$("symbol").addEventListener("change",refresh);$("timeframe").addEventListener("change",refresh);$("refresh").addEventListener("click",refresh);
+$("watchBtn").addEventListener("click",()=>{let s=$("symbol").value;if(!watchlist.includes(s))watchlist.push(s);renderWatchlist();$("watchBtn").textContent="✓ Added"});
+document.querySelectorAll(".tab").forEach(t=>t.addEventListener("click",()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));t.classList.add("active");["dashboard","watchlist","about"].forEach(id=>$(id).classList.toggle("hidden",id!==t.dataset.tab))}));
+window.addEventListener("resize",drawChart);$("dataBadge").textContent=DATA_MODE+" DATA";updateSymbols();
+</script>
+</body>
+</html>
