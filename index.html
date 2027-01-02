@@ -130,9 +130,13 @@ if(!Number.isFinite(entry)||entry<=0||!Number.isFinite(dist)||dist<=0){i++;conti
 const stop=entry-dist,target=entry+dist*targetR,maxHold=Math.max(1,Math.floor(options.maxHoldBars||24)),maxExitIndex=Math.min(cs.length-1,entryIndex+maxHold);
 let exitIndex=maxExitIndex,exitPrice=cs[maxExitIndex].close,reason="TIME";
 for(let j=entryIndex;j<=maxExitIndex;j++){
-const bar=cs[j],hitStop=bar.low<=stop,hitTarget=bar.high>=target;
-if(hitStop){exitIndex=j;exitPrice=bar.open!==undefined&&bar.open<stop?bar.open:stop;reason="STOP";break}
-if(hitTarget){exitIndex=j;exitPrice=bar.open!==undefined&&bar.open>target?bar.open:target;reason="TARGET";break}
+const bar=cs[j],open=bar.open,hitStop=bar.low<=stop,hitTarget=bar.high>=target;
+// Resolve opening gaps before intrabar touches: an open beyond a level is filled at the observed open.
+if(Number.isFinite(open)&&open<=stop){exitIndex=j;exitPrice=open;reason="STOP";break}
+if(Number.isFinite(open)&&open>=target){exitIndex=j;exitPrice=open;reason="TARGET";break}
+// If both levels are touched after an in-range open, use the conservative stop-first assumption.
+if(hitStop){exitIndex=j;exitPrice=stop;reason="STOP";break}
+if(hitTarget){exitIndex=j;exitPrice=target;reason="TARGET";break}
 const sellMax=Number.isFinite(options.sellScoreMax)?options.sellScoreMax:1,sellConfirm=Math.max(1,Math.floor(options.sellConfirmBars||1));if(states[j]?.side==="SELL"&&states[j].score<=sellMax&&j+sellConfirm<=maxExitIndex){let confirmed=true;for(let k=0;k<sellConfirm;k++){if(states[j+k]?.side!=="SELL"||states[j+k].score>sellMax){confirmed=false;break}}if(confirmed){exitIndex=j+sellConfirm;exitPrice=cs[exitIndex].open;reason="SELL_SIGNAL";break}}
 }
 const grossR=(exitPrice-entry)/dist,costQuote=(entry+exitPrice)*(feeSidePct+slipSidePct)/100,costR=costQuote/dist;
